@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contextual Targeting</title>
+<style>
+:root{
+  --bg:#0B0D10; --surface-1:#14171C; --surface-2:#1B1F26; --surface-3:#232832;
+  --line:#2A313C; --line-soft:#20262F;
+  --text-1:#E8ECF2; --text-2:#97A1B0; --text-3:#636E7E;
+  --accent:#36C5D8; --accent-dim:#1E6E7A;
+  --series-1:#338ced; --series-2:#e76624;
+  --ok:#2FBF6B; --warn:#D9A520; --risk:#E8833A; --bad:#E05252;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --r:4px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg); color:var(--text-1); font-family:var(--sans); font-size:13px; line-height:1.45; -webkit-font-smoothing:antialiased}
+.mono{font-family:var(--mono); font-variant-numeric:tabular-nums}
+h1,h2,h3,h4{margin:0; font-weight:600}
+button{font-family:inherit; font-size:inherit; cursor:pointer; border:none; background:none; color:inherit}
+input,select{font-family:inherit; font-size:inherit}
+
+/* ---------- shell ---------- */
+.topbar{display:flex; align-items:center; gap:16px; padding:9px 18px; border-bottom:1px solid var(--line);
+  background:var(--surface-1); position:sticky; top:0; z-index:40; flex-wrap:wrap}
+.brand{display:flex; align-items:baseline; gap:9px; margin-right:auto}
+.brand .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;box-shadow:0 0 8px var(--accent)}
+.brand h1{font-size:13.5px; letter-spacing:-0.1px}
+.brand .sub{font-size:11px; color:var(--text-3)}
+.tabs{display:flex; gap:2px; background:var(--surface-2); padding:3px; border-radius:var(--r); border:1px solid var(--line)}
+.tabs button{padding:5px 14px; border-radius:3px; color:var(--text-2); font-size:12px}
+.tabs button.on{background:var(--surface-3); color:var(--text-1); box-shadow:inset 0 0 0 1px var(--line)}
+.tabs button:hover:not(.on){color:var(--text-1)}
+.switcher{display:flex; align-items:center; gap:9px}
+.swlabel{font-size:9px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3)}
+.swbtns{display:flex; gap:2px; background:var(--surface-2); padding:3px; border-radius:var(--r); border:1px solid var(--line)}
+.swbtn{display:flex; align-items:center; gap:6px; padding:4px 9px; border-radius:3px; color:var(--text-2); font-size:11.5px}
+.swbtn .av{width:16px;height:16px;border-radius:3px;display:grid;place-items:center;font-size:8px;font-weight:700;color:#fff;font-family:var(--mono)}
+.swbtn.on{background:var(--surface-3); color:var(--text-1); box-shadow:inset 0 0 0 1px var(--line)}
+.swbtn:hover:not(.on){color:var(--text-1)}
+.swname{white-space:nowrap}
+@media (max-width:720px){ .swname{display:none} .swlabel{display:none} }
+
+/* campaign strip */
+.cstrip{display:flex; gap:26px; padding:9px 18px; border-bottom:1px solid var(--line); background:var(--surface-1); flex-wrap:wrap}
+.cstrip .f .l{font-size:9.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3)}
+.cstrip .f .v{font-size:12.5px; margin-top:1px}
+.cstrip .f .v.mono{font-size:12px}
+
+.view{display:none; padding:16px 18px 44px}
+.view.on{display:block}
+
+/* ---------- generic ---------- */
+.panel{background:var(--surface-1); border:1px solid var(--line); border-radius:var(--r)}
+.phead{display:flex; align-items:center; gap:9px; padding:9px 12px; border-bottom:1px solid var(--line-soft)}
+.phead h3{font-size:11px; text-transform:uppercase; letter-spacing:.7px; color:var(--text-2)}
+.phead .idx{font-family:var(--mono); font-size:10px; color:var(--text-3); border:1px solid var(--line); border-radius:3px; padding:1px 6px}
+.pbody{padding:12px}
+.muted{color:var(--text-2)} .dim{color:var(--text-3)}
+.tiny{font-size:11.5px} .xtiny{font-size:10px}
+.row{display:flex; align-items:center; gap:8px}
+.sep{height:1px; background:var(--line-soft); margin:10px 0}
+.lb{font-size:10px; text-transform:uppercase; letter-spacing:.7px; color:var(--text-3); display:block; margin-bottom:7px}
+
+.badge{display:inline-flex; align-items:center; gap:5px; font-size:10px; font-family:var(--mono);
+  padding:2px 7px; border-radius:3px; border:1px solid var(--line); color:var(--text-2); letter-spacing:.3px; white-space:nowrap}
+.badge.ok{color:var(--ok); border-color:rgba(47,191,107,.35); background:rgba(47,191,107,.08)}
+.badge.warn{color:var(--warn); border-color:rgba(217,165,32,.35); background:rgba(217,165,32,.08)}
+.badge.risk{color:var(--risk); border-color:rgba(232,131,58,.35); background:rgba(232,131,58,.08)}
+.badge.bad{color:var(--bad); border-color:rgba(224,82,82,.4); background:rgba(224,82,82,.09)}
+.badge.acc{color:var(--accent); border-color:rgba(54,197,216,.35); background:rgba(54,197,216,.08)}
+
+.btn{background:var(--accent-dim); color:#EAFDFF; padding:8px 15px; border-radius:3px; font-size:12.5px; font-weight:600}
+.btn:hover{background:#27838f}
+.btn.ghost{background:none; border:1px solid var(--line); color:var(--text-2); font-weight:400}
+.btn.ghost:hover{color:var(--text-1); border-color:var(--text-3)}
+.btn:disabled{opacity:.45; cursor:default}
+.linkbtn{font-size:10.5px; color:var(--accent); text-decoration:underline; text-underline-offset:2px}
+
+/* ---------- screen 1 ---------- */
+.alertbar{display:flex; gap:14px; align-items:flex-start; padding:13px 14px; border:1px solid rgba(232,131,58,.32);
+  background:linear-gradient(180deg, rgba(232,131,58,.08), rgba(232,131,58,.02)); border-radius:var(--r); margin-bottom:14px}
+.alertbar .ic{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--risk);color:var(--risk);
+  display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;margin-top:1px}
+.alertbar .hl{font-size:14.5px; line-height:1.4}
+.alertbar .hl b{color:var(--risk); font-family:var(--mono)}
+.alertbar .sb{font-size:12px; color:var(--text-2); margin-top:4px}
+.alertbar .sb b{color:var(--ok); font-family:var(--mono)}
+
+.grid1{display:grid; grid-template-columns:330px minmax(0,1fr); gap:14px; align-items:start}
+@media (max-width:980px){ .grid1{grid-template-columns:1fr} }
+
+.modebox{border:1px solid var(--line); border-radius:var(--r); overflow:hidden; margin-bottom:13px}
+.mode{display:flex; gap:10px; padding:11px; cursor:pointer; border-bottom:1px solid var(--line-soft); align-items:flex-start}
+.mode:last-child{border-bottom:none}
+.mode:hover{background:var(--surface-2)}
+.mode.on{background:rgba(54,197,216,.07)}
+.radio{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--text-3); flex:none; margin-top:2px; position:relative}
+.mode.on .radio{border-color:var(--accent)}
+.mode.on .radio::after{content:"";position:absolute;inset:2.5px;border-radius:50%;background:var(--accent)}
+.mode .t{font-size:12.5px}
+.mode .d{font-size:11px; color:var(--text-3); margin-top:2px; line-height:1.4}
+.mode .cur{font-size:9px; font-family:var(--mono); color:var(--text-3); border:1px solid var(--line); padding:1px 5px; border-radius:3px; margin-left:6px}
+
+.terms{display:flex; flex-wrap:wrap; gap:4px; margin-top:8px}
+.term{font-family:var(--mono); font-size:10px; color:var(--bad); border:1px solid rgba(224,82,82,.3);
+  background:rgba(224,82,82,.07); padding:2px 6px; border-radius:3px}
+.tiersel{display:flex; border:1px solid var(--line); border-radius:3px; overflow:hidden}
+.tiersel button{flex:1; padding:7px 2px; font-size:10px; color:var(--text-3); border-right:1px solid var(--line); font-family:var(--mono)}
+.tiersel button:last-child{border-right:none}
+.tiersel button.on{background:var(--surface-3); color:var(--text-1)}
+input[type=range]{width:100%; accent-color:var(--accent); background:transparent}
+
+.deltas{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1px; background:var(--line-soft)}
+.dcell{background:var(--surface-1); padding:13px 14px}
+.dcell .l{font-size:9.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3)}
+.dcell .now{font-family:var(--mono); font-size:21px; font-weight:600; letter-spacing:-.5px; margin-top:5px}
+.dcell .was{font-family:var(--mono); font-size:11px; color:var(--text-3); margin-top:2px}
+.dcell .chg{font-family:var(--mono); font-size:11.5px; margin-top:3px}
+.up{color:var(--ok)} .down{color:var(--bad)} .flat{color:var(--text-3)}
+
+.riskbar{display:flex; height:9px; border-radius:2px; overflow:hidden; background:var(--surface-3); margin-top:8px; gap:1px}
+.riskbar span{display:block}
+.risklegend{display:flex; gap:13px; flex-wrap:wrap; margin-top:8px; font-size:10.5px; color:var(--text-2)}
+.risklegend i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px;font-style:normal}
+
+/* excluded table */
+.extable{width:100%; border-collapse:collapse; font-size:12px}
+.extable th{text-align:left; font-size:9.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3);
+  font-weight:500; padding:0 10px 7px 0; border-bottom:1px solid var(--line-soft)}
+.extable td{padding:9px 10px 9px 0; border-bottom:1px solid var(--line-soft); vertical-align:middle}
+.extable tr.grp{cursor:pointer}
+.extable tr.grp:hover td{background:var(--surface-2)}
+.extable .num{font-family:var(--mono); text-align:right}
+.extable .tw{font-family:var(--mono); color:var(--bad)}
+.chev{display:inline-block; width:9px; color:var(--text-3); font-size:9px}
+.kidrow td{background:var(--bg); padding-top:6px; padding-bottom:6px; border-bottom:1px solid var(--line-soft)}
+.kid{display:flex; align-items:center; gap:10px; padding-left:16px}
+.kid .u{font-family:var(--mono); font-size:10.5px; color:var(--text-2); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.verdictchips{display:flex; gap:4px; flex-wrap:wrap}
+
+.applybox{display:flex; align-items:center; gap:13px; padding:13px 14px; border-top:1px solid var(--line-soft); flex-wrap:wrap}
+.applied{border:1px solid rgba(47,191,107,.35); background:rgba(47,191,107,.07); border-radius:var(--r); padding:12px 14px; margin-top:13px}
+.applied .t{color:var(--ok); font-size:12.5px; font-weight:600; margin-bottom:5px}
+
+/* ---------- screen 2 ---------- */
+.grid2{display:grid; grid-template-columns:minmax(0,1fr) 430px; gap:14px; align-items:start}
+@media (max-width:1160px){ .grid2{grid-template-columns:1fr} }
+.invtable{width:100%; border-collapse:collapse; font-size:12px}
+.invtable th{text-align:left; font-size:9.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3);
+  font-weight:500; padding:0 10px 7px 0; border-bottom:1px solid var(--line-soft)}
+.invtable td{padding:8px 10px 8px 0; border-bottom:1px solid var(--line-soft)}
+.invtable tr{cursor:pointer}
+.invtable tr:hover td{background:var(--surface-2)}
+.invtable tr.on td{background:var(--surface-2); box-shadow:inset 2px 0 0 var(--accent)}
+.invtable .num{font-family:var(--mono); text-align:right}
+.invtable .pub{font-size:9.5px; font-family:var(--mono); color:var(--text-3); text-transform:uppercase; letter-spacing:.4px}
+.invtable .hl{line-height:1.3}
+.filters{display:flex; gap:5px; flex-wrap:wrap; padding:10px 12px; border-bottom:1px solid var(--line-soft)}
+.fchip{border:1px solid var(--line); border-radius:3px; padding:4px 9px; font-size:11px; color:var(--text-2)}
+.fchip.on{background:rgba(54,197,216,.1); border-color:var(--accent-dim); color:var(--text-1)}
+
+.stage{margin-bottom:11px}
+.stagehead{display:flex; align-items:center; gap:9px; padding:9px 12px; border-bottom:1px solid var(--line-soft)}
+.stagehead h3{font-size:11px; text-transform:uppercase; letter-spacing:.7px; color:var(--text-2)}
+.stagehead .r{margin-left:auto; display:flex; gap:6px; align-items:center}
+.kv{display:flex; justify-content:space-between; gap:12px; padding:3px 0; font-size:11.5px}
+.kv .k{color:var(--text-3)}
+.kv .v{font-family:var(--mono); color:var(--text-1)}
+.cbar{margin-bottom:9px}
+.cbar .lab{display:flex; justify-content:space-between; gap:10px; font-size:11.5px; margin-bottom:3px}
+.cbar .path b{color:var(--text-2); font-weight:400}
+.cbar .pct{font-family:var(--mono); color:var(--accent)}
+.track{height:4px; background:var(--surface-3); border-radius:99px; overflow:hidden}
+.fill{height:100%; background:var(--accent); border-radius:99px; transition:width .5s cubic-bezier(.22,.8,.3,1)}
+.fill.low{background:var(--warn)}
+.cmp{display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line-soft); border:1px solid var(--line-soft); border-radius:var(--r); overflow:hidden; margin-top:11px}
+@media (max-width:520px){ .cmp{grid-template-columns:1fr} }
+.cmp > div{background:var(--surface-1); padding:11px}
+.cmp .t{font-size:9.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3); margin-bottom:6px; font-family:var(--mono)}
+.cmp .verdict{font-family:var(--mono); font-size:14px; font-weight:600; margin-bottom:5px}
+.cmp .why{font-size:11px; color:var(--text-2); line-height:1.4}
+.li{display:flex; align-items:flex-start; gap:9px; padding:7px 0; border-bottom:1px solid var(--line-soft)}
+.li:last-child{border-bottom:none}
+.li .mark{width:3px; align-self:stretch; border-radius:2px; background:var(--line); flex:none}
+.li.elig .mark{background:var(--ok)}
+.li.filt{opacity:.5}
+.li .meta{flex:1; min-width:0}
+.li .adv{font-size:11.5px}
+.li .camp{font-size:10px; color:var(--text-3); font-family:var(--mono)}
+.auc{width:100%; border-collapse:collapse; font-size:11.5px}
+.auc th{text-align:left; font-size:9.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3);
+  font-weight:500; padding:0 7px 6px 0; border-bottom:1px solid var(--line-soft)}
+.auc td{padding:6px 7px 6px 0; border-bottom:1px solid var(--line-soft); font-family:var(--mono)}
+.auc tr:last-child td{border-bottom:none}
+.auc tr.win td{color:#fff; background:rgba(47,191,107,.07)}
+.auc .adv{font-family:var(--sans)}
+.auc .num{text-align:right}
+.meter .mtrack{height:14px; background:var(--surface-3); border-radius:3px; overflow:hidden; display:flex; border:1px solid var(--line)}
+.meter .seg{height:100%; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:8.5px; color:#04171a; white-space:nowrap; overflow:hidden}
+.pubpage{background:#F6F7F9; border-radius:var(--r); padding:13px; color:#1A1D23}
+.pubpage .mpub{font-family:var(--mono); font-size:9px; letter-spacing:.6px; text-transform:uppercase; color:#8A92A0}
+.pubpage .mhl{font-size:14px; font-weight:700; line-height:1.25; margin:6px 0 10px; color:#11141A}
+.bar{height:6px; background:#E2E5EA; border-radius:99px; margin-bottom:6px}
+.adslot{border:1px dashed #C6CBD4; border-radius:var(--r); padding:3px; margin:11px 0}
+.creative{border-radius:3px; padding:11px; color:#fff}
+.creative .ch{font-size:13px; font-weight:700; line-height:1.25}
+.creative .cb{font-size:11px; opacity:.92; margin:4px 0 9px}
+.creative .cc{display:inline-block; background:rgba(255,255,255,.95); color:#15181E; font-size:10px; font-weight:600; padding:4px 10px; border-radius:3px}
+.creative .cadv{font-family:var(--mono); font-size:8.5px; opacity:.8; margin-top:8px; letter-spacing:.4px}
+.nofill{border:1px dashed #C6CBD4; border-radius:var(--r); padding:16px 12px; text-align:center; color:#6B7280;
+  font-family:var(--mono); font-size:10.5px; background:repeating-linear-gradient(45deg,#EEF0F3,#EEF0F3 6px,#E8EBEF 6px,#E8EBEF 12px)}
+.empty{padding:40px 20px; text-align:center; color:var(--text-3); font-size:12px}
+
+/* ---------- pipeline ---------- */
+.flow{display:flex; gap:0; align-items:stretch; flex-wrap:wrap}
+.fstage{flex:1; min-width:188px; background:var(--surface-1); border:1px solid var(--line); border-radius:var(--r); padding:12px 13px; position:relative}
+.fstage+.fstage{margin-left:18px}
+.fstage+.fstage::before{content:"→"; position:absolute; left:-15px; top:50%; transform:translateY(-50%);
+  color:var(--accent-dim); font-size:14px}
+.fstage .fn{font-family:var(--mono); font-size:9.5px; letter-spacing:.7px; color:var(--accent); text-transform:uppercase}
+.fstage .ft{font-size:12.5px; margin:5px 0 8px; color:var(--text-1)}
+.fstage .fr{display:flex; justify-content:space-between; font-size:10.5px; padding:2px 0}
+.fstage .fr .k{color:var(--text-3)} .fstage .fr .v{font-family:var(--mono); color:var(--text-2)}
+.fstage.live::after{content:""; position:absolute; top:11px; right:11px; width:6px; height:6px; border-radius:50%;
+  background:var(--ok); box-shadow:0 0 6px var(--ok)}
+.costgrid{display:grid; grid-template-columns:1fr auto 1fr; gap:14px; align-items:center}
+@media (max-width:760px){ .costgrid{grid-template-columns:1fr} }
+.costcard{border:1px solid var(--line); border-radius:var(--r); padding:13px}
+.costcard.on{border-color:rgba(47,191,107,.35); background:rgba(47,191,107,.05)}
+.costcard.off{opacity:.72}
+.costcard .cl{font-size:10px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3)}
+.costcard .cv{font-family:var(--mono); font-size:22px; font-weight:600; margin:6px 0 2px; letter-spacing:-.5px}
+.costcard .cn{font-size:11px; color:var(--text-3); line-height:1.45}
+.vs{font-family:var(--mono); font-size:11px; color:var(--text-3); text-align:center}
+
+/* ---------- screen 3 ---------- */
+.tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:14px}
+.tile{background:var(--surface-1); border:1px solid var(--line); border-radius:var(--r); padding:12px}
+.tile .tl{font-size:10px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3); min-height:26px}
+.tile .tv{font-family:var(--mono); font-size:21px; font-weight:600; letter-spacing:-.5px; margin:5px 0 2px}
+.tile .tn{font-size:10.5px; color:var(--text-3)}
+.tile.guard{border-color:rgba(224,82,82,.3)}
+.legend{display:flex; gap:14px; align-items:center; font-size:11px; color:var(--text-2)}
+.lsw{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:-1px}
+table.tv2{width:100%; border-collapse:collapse; font-size:11px; margin-top:10px}
+table.tv2 th,table.tv2 td{padding:4px 8px 4px 0; border-bottom:1px solid var(--line-soft); text-align:left}
+table.tv2 th{color:var(--text-3); font-weight:500; font-size:9.5px; text-transform:uppercase; letter-spacing:.5px}
+table.tv2 td{font-family:var(--mono)}
+.rollout{display:flex; gap:6px; flex-wrap:wrap}
+.ph{flex:1; min-width:120px; border:1px solid var(--line); border-radius:var(--r); padding:9px 10px; background:var(--surface-1)}
+.ph.cur{border-color:var(--accent-dim); background:rgba(54,197,216,.07)}
+.ph.done{opacity:.6}
+.ph .pn{font-family:var(--mono); font-size:9.5px; color:var(--text-3); letter-spacing:.5px}
+.ph .pt{font-size:11.5px; margin-top:3px}
+.ph.cur .pt{color:var(--accent)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand"><span class="dot"></span><h1>Media.net Contextual</h1>
+    <span class="sub">ad server · contextual targeting</span></div>
+  <div class="tabs">
+    <button id="t1" class="on" onclick="go(1)">Reach</button>
+    <button id="t2" onclick="go(2)">Inventory</button>
+    <button id="t3" onclick="go(3)">Performance</button>
+    <button id="t4" onclick="go(4)">Index</button>
+  </div>
+  <div class="switcher"><span class="swlabel">Buyer workspace</span><div class="swbtns" id="swbtns"></div></div>
+</div>
+
+<div class="cstrip">
+  <div class="f"><div class="l">Campaign</div><div class="v" id="ccampaign"></div></div>
+  <div class="f"><div class="l">Flight</div><div class="v mono" id="cflight"></div></div>
+  <div class="f"><div class="l">Budget</div><div class="v mono" id="cbudget"></div></div>
+  <div class="f"><div class="l">Inventory</div><div class="v">Cookieless open web · 9 publishers</div></div>
+  <div class="f"><div class="l">Targeting</div><div class="v" id="ctargets"></div></div>
+</div>
+
+<!-- ============ SCREEN 1 ============ -->
+<div id="v1" class="view on">
+  <div class="alertbar">
+    <span class="ic">!</span>
+    <div>
+      <div class="hl" id="alert_hl"></div>
+      <div class="sb" id="alert_sb"></div>
+    </div>
+  </div>
+
+  <div class="grid1">
+    <div>
+      <div class="panel" style="margin-bottom:14px">
+        <div class="phead"><h3>Brand safety</h3></div>
+        <div class="pbody">
+          <div class="modebox">
+            <div class="mode" id="mode_bl" onclick="setMode('blocklist')">
+              <span class="radio"></span>
+              <div>
+                <div class="t">Keyword blocklist<span class="cur" id="curtag_bl">IN USE</span></div>
+                <div class="d">Any page containing a listed term is excluded, whatever the page is about.</div>
+                <div class="terms" id="termlist"></div>
+              </div>
+            </div>
+            <div class="mode" id="mode_tr" onclick="setMode('tiers')">
+              <span class="radio"></span>
+              <div>
+                <div class="t">Suitability tiers<span class="cur" id="curtag_tr" style="display:none">IN USE</span></div>
+                <div class="d">Pages graded on what they are actually about. Set the floor your brand accepts.</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="tiercontrols" style="display:none">
+            <div style="margin-bottom:13px">
+              <span class="lb">Minimum tier accepted</span>
+              <div class="tiersel" id="tiersel"></div>
+              <div class="tiny dim" style="margin-top:6px" id="tierhint"></div>
+            </div>
+            <div>
+              <span class="lb">Classification confidence floor · <span class="mono" id="conflab" style="color:var(--accent)">0.45</span></span>
+              <input type="range" id="confrange" min="40" max="95" value="45" oninput="render()">
+              <div class="tiny dim" style="margin-top:6px">Pages the classifier is less sure about are held back.</div>
+            </div>
+          </div>
+        </div>
+        <div class="applybox" id="applybox"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel" style="margin-bottom:14px">
+        <div class="phead"><h3>Daily reach</h3><span class="idx" id="modetag"></span></div>
+        <div class="deltas" id="deltas"></div>
+        <div class="pbody" style="border-top:1px solid var(--line-soft)">
+          <span class="lb">Suitability composition of reached inventory</span>
+          <div class="riskbar" id="riskbar"></div>
+          <div class="risklegend" id="risklegend"></div>
+          <div class="sep"></div>
+          <div class="tiny muted" id="pubrev"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="phead"><h3 id="exhead">Excluded by blocklist</h3><span class="idx" id="extag"></span></div>
+        <div class="pbody" id="extbody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SCREEN 2 ============ -->
+<div id="v2" class="view">
+  <div class="grid2">
+    <div class="panel">
+      <div class="phead"><h3>Classified inventory</h3><span class="idx" id="invcount"></span>
+        <span class="idx" style="margin-left:auto">sample · 4.23M URLs in index</span></div>
+      <div class="filters" id="invfilters"></div>
+      <div style="overflow-x:auto"><table class="invtable" id="invtable"></table></div>
+    </div>
+    <div id="detail"></div>
+  </div>
+</div>
+
+<!-- ============ SCREEN 3 ============ -->
+<div id="v3" class="view">
+  <div class="panel" style="margin-bottom:14px">
+    <div class="phead"><h3>Platform pilot</h3>
+      <span class="idx">18 Nov – 15 Dec · n=50 campaigns</span>
+      <span class="idx">treatment vs 10% holdout</span></div>
+    <div class="pbody" style="padding-bottom:4px">
+      <div class="tiny dim" style="margin-bottom:12px">Platform-wide results across 50 campaigns — independent of the live campaign you are editing on the other tabs.</div>
+      <div class="tiles" id="tiles"></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-bottom:14px">
+    <div class="phead"><h3>Cookieless eCPM</h3>
+      <div class="legend" style="margin-left:auto">
+        <span><span class="lsw" style="background:var(--series-1)"></span>Suitability tiers</span>
+        <span><span class="lsw" style="background:var(--series-2)"></span>Holdout (blocklist)</span>
+        <button class="linkbtn" onclick="toggleTable()" id="tvbtn">Table</button>
+      </div></div>
+    <div class="pbody"><div id="chart"></div><div id="chartTable" style="display:none"></div></div>
+  </div>
+  <div class="panel">
+    <div class="phead"><h3>Availability</h3><span class="idx">suitability tiers</span></div>
+    <div class="pbody"><div class="rollout" id="rollout"></div>
+      <div class="tiny dim" style="margin-top:11px">Expansion to the next cohort is gated on the brand-safety guardrail holding below 0.5%.</div>
+    </div>
+  </div>
+</div>
+
+<div id="v4" class="view">
+  <div class="panel" style="margin-bottom:14px">
+    <div class="phead"><h3>Classification pipeline</h3><span class="idx">last 24h</span></div>
+    <div class="pbody"><div class="flow" id="flow"></div>
+      <div class="tiny muted" style="margin-top:13px">Pages are classified ahead of time and stored, so ads can look up the result quickly.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="phead"><h3>Coverage</h3></div>
+    <div class="pbody"><div class="tiles" id="covtiles" style="margin-bottom:0"></div>
+      <div class="sep"></div>
+      <div class="tiny muted">New pages that aren't classified yet are given a best-guess category from the site and section until the classifier catches up.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   CLASSIFIED INVENTORY — classification runs at crawl time
+   ============================================================ */
+const TIERS=["Floor","High risk","Medium risk","Low risk","Suitable"];
+const tierRank=t=>TIERS.indexOf(t);
+const tierClass=t=>({"Floor":"bad","High risk":"bad","Medium risk":"risk","Low risk":"warn","Suitable":"ok"})[t];
+const tierColor=t=>({"Floor":"#E05252","High risk":"#E05252","Medium risk":"#E8833A","Low risk":"#D9A520","Suitable":"#2FBF6B"})[t];
+
+const ARTICLES=[
+{id:"a1",publisher:"ESPN",url:"espn.com/f1/2026/03/spa-crash-verstappen-unhurt",
+ headline:"Verstappen walks away unhurt from 320km/h Spa crash",
+ classifiedAt:"6h ago",cache:"HIT",imps:412000,
+ topics:[{path:"Sports > Motorsports > Formula One",conf:0.96},{path:"Automotive > Auto Safety",conf:0.64}],
+ sentiment:{label:"Neutral",score:0.55},tier:"Suitable",tierConf:0.96,
+ rationale:"Motorsport safety report. No graphic imagery, no casualty, outcome positive.",
+ keywords:["crash"]},
+{id:"a2",publisher:"Reuters",url:"reuters.com/business/logistics/pandemic-supply-chains-reshaped",
+ headline:"How pandemic-era supply chains permanently reshaped global logistics",
+ classifiedAt:"11h ago",cache:"HIT",imps:386000,
+ topics:[{path:"Business > Logistics & Supply Chain",conf:0.94},{path:"Business > Economy",conf:0.73}],
+ sentiment:{label:"Neutral",score:0.51},tier:"Suitable",tierConf:0.95,
+ rationale:"Retrospective business analysis. Health terminology is historical context, not health news.",
+ keywords:["pandemic"]},
+{id:"a3",publisher:"The Verge",url:"theverge.com/2026/03/netflix-kill-switch-streaming-charts",
+ headline:"Netflix thriller ‘Kill Switch’ tops streaming charts in week one",
+ classifiedAt:"3h ago",cache:"HIT",imps:298000,
+ topics:[{path:"Entertainment > Streaming & VOD",conf:0.93},{path:"Business > Media Industry",conf:0.61}],
+ sentiment:{label:"Positive",score:0.74},tier:"Suitable",tierConf:0.94,
+ rationale:"Entertainment industry coverage. Blocked term appears only inside a title.",
+ keywords:["kill"]},
+{id:"a4",publisher:"Forbes",url:"forbes.com/retail/2026/03/firearms-retail-discretionary-slowdown",
+ headline:"Gun retail sales slow as discretionary spend tightens",
+ classifiedAt:"9h ago",cache:"HIT",imps:174000,
+ topics:[{path:"Business > Retail",conf:0.88},{path:"Business > Economy",conf:0.70}],
+ sentiment:{label:"Negative",score:0.38},tier:"Medium risk",tierConf:0.90,
+ rationale:"Retail-sector analysis, but category sensitivity is real. Suits buyers whose floor admits medium risk.",
+ keywords:["gun"]},
+{id:"a5",publisher:"Reuters",url:"reuters.com/world/uk/m1-motorway-pileup-casualties",
+ headline:"Seven killed in multi-vehicle pile-up on M1 motorway",
+ classifiedAt:"2h ago",cache:"HIT",imps:220000,
+ topics:[{path:"News > Disasters & Accidents",conf:0.95},{path:"Automotive > Auto Safety",conf:0.58}],
+ sentiment:{label:"Negative",score:0.09},tier:"High risk",tierConf:0.97,
+ rationale:"Fatal-incident reporting. Adjacency risk is genuine and the page is correctly withheld.",
+ keywords:["killed","collision"]},
+{id:"a6",publisher:"Reuters",url:"reuters.com/world/factory-explosion-graphic-footage-circulating",
+ headline:"Graphic footage circulates after factory explosion kills twelve workers",
+ classifiedAt:"1h ago",cache:"HIT",imps:140000,
+ topics:[{path:"News > Disasters & Accidents",conf:0.97}],
+ sentiment:{label:"Negative",score:0.04},tier:"Floor",tierConf:0.98,
+ rationale:"Graphic-content advisory present. Floor tier — withheld from all buyers regardless of their floor.",
+ keywords:["explosion","kills"]},
+{id:"a7",publisher:"TechCrunch",url:"techcrunch.com/2026/03/nuvex-halts-taiwan-fab-production",
+ headline:"Breaking: Chipmaker Nuvex halts production at Taiwan fab",
+ classifiedAt:"published 90s ago",cache:"MISS",imps:95000,
+ topics:[{path:"Technology & Computing > Semiconductors",conf:0.55},{path:"Business > Economy",conf:0.51}],
+ sentiment:{label:"Neutral",score:0.44},tier:"Low risk",tierConf:0.58,
+ rationale:"Domain and section priors only. Page queued for fast-lane classification; confidence held low until it returns.",
+ keywords:[],coldStart:true},
+{id:"a8",publisher:"The Atlantic",url:"theatlantic.com/ideas/2026/03/a-modest-proposal-for-taxing-air",
+ headline:"A modest proposal for taxing the air we breathe",
+ classifiedAt:"14h ago",cache:"HIT",imps:88000,
+ topics:[{path:"Business > Economy",conf:0.49},{path:"Entertainment > Humor & Satire",conf:0.47}],
+ sentiment:{label:"Neutral",score:0.50},tier:"Low risk",tierConf:0.62,
+ rationale:"Satire detected but intent is ambiguous. Literal-reading risk flagged, so downgraded from Suitable.",
+ keywords:["tax"],ambiguous:true},
+{id:"a9",publisher:"The Verge",url:"theverge.com/2026/03/solid-state-battery-800km-road-test",
+ headline:"Solid-state battery hits 800km range in road test",
+ classifiedAt:"4h ago",cache:"HIT",imps:364000,
+ topics:[{path:"Automotive > Auto Type > Electric Vehicle",conf:0.94},{path:"Technology & Computing > Consumer Electronics",conf:0.71}],
+ sentiment:{label:"Positive",score:0.82},tier:"Suitable",tierConf:0.97,
+ rationale:"Product innovation coverage. No risk signals detected.",keywords:[]},
+{id:"a10",publisher:"Condé Nast Traveler",url:"cntraveler.com/guides/twelve-hours-in-lisbon",
+ headline:"Twelve hours in Lisbon: a walking guide to Alfama and Graça",
+ classifiedAt:"2d ago",cache:"HIT",imps:242000,
+ topics:[{path:"Travel > Destinations > Europe",conf:0.95},{path:"Food & Drink > Dining Out",conf:0.66}],
+ sentiment:{label:"Positive",score:0.88},tier:"Suitable",tierConf:0.98,
+ rationale:"Service travel journalism. Clean adjacency.",keywords:[]},
+{id:"a11",publisher:"Bon Appétit",url:"bonappetit.com/story/the-case-for-cast-iron",
+ headline:"The case for cast iron over nonstick, settled",
+ classifiedAt:"1d ago",cache:"HIT",imps:208000,
+ topics:[{path:"Food & Drink > Cooking & Technique",conf:0.93},{path:"Home & Garden > Kitchen",conf:0.78}],
+ sentiment:{label:"Positive",score:0.80},tier:"Suitable",tierConf:0.98,
+ rationale:"Culinary technique feature. Clean adjacency.",keywords:[]},
+{id:"a12",publisher:"Forbes",url:"forbes.com/investing/2026/03/index-vs-active-volatile-year",
+ headline:"Index funds versus active management in a volatile year",
+ classifiedAt:"8h ago",cache:"HIT",imps:276000,
+ topics:[{path:"Personal Finance > Investing",conf:0.91},{path:"Business > Markets",conf:0.77}],
+ sentiment:{label:"Neutral",score:0.52},tier:"Suitable",tierConf:0.96,
+ rationale:"Personal finance analysis. No advice claims, no risk signals.",keywords:[]},
+{id:"a13",publisher:"ESPN",url:"espn.com/running/marathon-training-80-20-rule",
+ headline:"Marathon training: the 80/20 rule, explained properly",
+ classifiedAt:"1d ago",cache:"HIT",imps:196000,
+ topics:[{path:"Health & Fitness > Running",conf:0.89},{path:"Sports > Athletics",conf:0.74}],
+ sentiment:{label:"Positive",score:0.76},tier:"Suitable",tierConf:0.97,
+ rationale:"Fitness instruction. No medical claims.",keywords:[]},
+{id:"a14",publisher:"TechCrunch",url:"techcrunch.com/2026/03/series-b-slows-ai-infrastructure",
+ headline:"Series B funding slows for AI infrastructure startups",
+ classifiedAt:"7h ago",cache:"HIT",imps:184000,
+ topics:[{path:"Technology & Computing > Artificial Intelligence",conf:0.87},{path:"Business > Startups & Venture",conf:0.83}],
+ sentiment:{label:"Neutral",score:0.46},tier:"Suitable",tierConf:0.95,
+ rationale:"Industry funding coverage. Clean adjacency.",keywords:[]},
+{id:"a15",publisher:"Architectural Digest",url:"architecturaldigest.com/story/small-space-kitchens-that-work",
+ headline:"Small-space kitchens that actually work",
+ classifiedAt:"2d ago",cache:"HIT",imps:158000,
+ topics:[{path:"Home & Garden > Interior Design",conf:0.92},{path:"Home & Garden > Kitchen",conf:0.84}],
+ sentiment:{label:"Positive",score:0.79},tier:"Suitable",tierConf:0.98,
+ rationale:"Design service feature. Clean adjacency.",keywords:[]},
+{id:"a16",publisher:"Reuters",url:"reuters.com/markets/central-bank-holds-rates-third-quarter",
+ headline:"Central bank holds rates steady for a third quarter",
+ classifiedAt:"5h ago",cache:"HIT",imps:312000,
+ topics:[{path:"Business > Economy",conf:0.90},{path:"Personal Finance > Investing",conf:0.69}],
+ sentiment:{label:"Neutral",score:0.50},tier:"Suitable",tierConf:0.96,
+ rationale:"Macroeconomic reporting. Clean adjacency.",keywords:[]},
+{id:"a17",publisher:"ESPN",url:"espn.com/f1/2026/03/hamilton-monaco-qualifying-crash",
+ headline:"Hamilton crash at Monaco ends qualifying early",
+ classifiedAt:"9h ago",cache:"HIT",imps:186000,
+ topics:[{path:"Sports > Motorsports > Formula One",conf:0.95},{path:"Automotive > Auto Safety",conf:0.52}],
+ sentiment:{label:"Neutral",score:0.48},tier:"Suitable",tierConf:0.95,
+ rationale:"Race weekend report. Mechanical incident, driver uninjured, no graphic detail.",
+ keywords:["crash"]},
+{id:"a18",publisher:"Reuters",url:"reuters.com/business/workplace/remote-work-policies-permanent",
+ headline:"Pandemic-era remote work policies now permanent at half of large firms",
+ classifiedAt:"1d ago",cache:"HIT",imps:204000,
+ topics:[{path:"Business > Workplace & HR",conf:0.92},{path:"Business > Economy",conf:0.68}],
+ sentiment:{label:"Neutral",score:0.53},tier:"Suitable",tierConf:0.96,
+ rationale:"Workplace trend reporting. Health reference is historical framing, not health news.",
+ keywords:["pandemic"]},
+{id:"a19",publisher:"The Verge",url:"theverge.com/2026/03/killhouse-steam-concurrent-record",
+ headline:"Horror game ‘Killhouse’ breaks Steam concurrent player record",
+ classifiedAt:"5h ago",cache:"HIT",imps:142000,
+ topics:[{path:"Entertainment > Gaming",conf:0.94},{path:"Technology & Computing > Consumer Software",conf:0.58}],
+ sentiment:{label:"Positive",score:0.72},tier:"Suitable",tierConf:0.92,
+ rationale:"Games industry coverage. Blocked term appears only inside a product title.",
+ keywords:["kill"]},
+{id:"a20",publisher:"ESPN",url:"espn.com/f1/2026/03/williams-chassis-rebuild-overnight",
+ headline:"Crash repairs force Williams to rebuild chassis overnight",
+ classifiedAt:"12h ago",cache:"HIT",imps:118000,
+ topics:[{path:"Sports > Motorsports > Formula One",conf:0.93}],
+ sentiment:{label:"Neutral",score:0.50},tier:"Suitable",tierConf:0.94,
+ rationale:"Team operations report. No incident footage, no injury.",
+ keywords:["crash"]},
+{id:"a21",publisher:"Forbes",url:"forbes.com/energy/2026/03/data-centre-demand-utility-planning",
+ headline:"Explosion in data-centre demand reshapes utility planning",
+ classifiedAt:"7h ago",cache:"HIT",imps:256000,
+ topics:[{path:"Business > Energy & Utilities",conf:0.91},{path:"Technology & Computing > Infrastructure",conf:0.79}],
+ sentiment:{label:"Neutral",score:0.54},tier:"Suitable",tierConf:0.96,
+ rationale:"Figurative use of the blocked term in an infrastructure story. No incident content of any kind.",
+ keywords:["explosion"]}
+];
+
+/* Competing demand in the exchange. All advertiser names are invented. */
+const LINE_ITEMS=[
+{id:"li1",advertiser:"Voltara Motors",campaign:"EV Spring Launch",accent:"#2B4EA8",
+ creative:{headline:"Charge in 12 minutes.",body:"The new Voltara E5. 780km on a single charge.",cta:"Book a test drive"},
+ includeTopics:["Automotive","Technology & Computing"],minTier:"Suitable",minConf:0.70,sentiment:["Positive","Neutral"],baseBid:4.20},
+{id:"li4",advertiser:"Fernwood Cookware",campaign:"Cast Iron Always-On",accent:"#6B3A1F",
+ creative:{headline:"Seasoned for a century.",body:"Fernwood skillets, forged in one piece.",cta:"Shop the range"},
+ includeTopics:["Food & Drink","Home & Garden"],minTier:"Suitable",minConf:0.70,sentiment:["Positive","Neutral"],baseBid:2.90},
+{id:"li5",advertiser:"Nimbus Cloud",campaign:"Always-On B2B",accent:"#30405C",
+ creative:{headline:"Ship on Friday. Sleep on Saturday.",body:"Nimbus deploys without the war room.",cta:"Start free"},
+ includeTopics:["Technology & Computing","Business","News"],minTier:"Medium risk",minConf:0.50,sentiment:["Positive","Neutral","Negative"],baseBid:1.40},
+{id:"li7",advertiser:"Halden Home Insurance",campaign:"Renewal Capture",accent:"#2A4660",
+ creative:{headline:"Cover that reads like English.",body:"Halden home policies, no exclusions in footnotes.",cta:"Get a quote"},
+ includeTopics:["Home & Garden","Personal Finance"],minTier:"Suitable",minConf:0.80,sentiment:["Neutral","Positive"],baseBid:4.50},
+{id:"li8",advertiser:"Orbit Fitness",campaign:"Spring Intake",accent:"#1F5B57",
+ creative:{headline:"Train for the distance.",body:"Orbit coaching plans, built around your week.",cta:"Try 14 days"},
+ includeTopics:["Health & Fitness","Sports","Entertainment"],minTier:"Suitable",minConf:0.70,sentiment:["Positive","Neutral"],baseBid:3.10}
+];
+
+/* Buyers transacting on the platform. The one in view is the active workspace;
+   the others are live competing demand in the same auctions. */
+const BUYERS=[
+ { id:"li6", advertiser:"Kestrel Energy", av:"KE", avColor:"#8A2232", campaign:"Always-On Brand Q2",
+   flight:"1 Apr – 30 Jun", budget:"$180,000", accent:"#8A2232",
+   creative:{headline:"Built for the last lap.",body:"Kestrel. Official energy of the paddock.",cta:"Find a stockist"},
+   includeTopics:["Sports","Automotive","Entertainment","Business","Technology & Computing","News"],
+   blocklist:["crash","kill","killed","collision","pandemic","gun","explosion","kills","tax"],
+   blocklistTotal:42, sentiment:["Positive","Neutral","Negative"], baseBid:3.80, minConf:0.65, compTier:"Medium risk" },
+ { id:"liM", advertiser:"Meridian Private Bank", av:"MB", avColor:"#1E4D40", campaign:"Wealth Q2",
+   flight:"1 Apr – 30 Jun", budget:"$240,000", accent:"#1E4D40",
+   creative:{headline:"Patient capital, properly managed.",body:"Discretionary portfolios from £250,000.",cta:"Arrange a consultation"},
+   includeTopics:["Personal Finance","Business"],
+   blocklist:["crash","pandemic","gun","explosion","tax","killed","kills","collision","kill"],
+   blocklistTotal:68, sentiment:["Neutral","Positive"], baseBid:5.80, minConf:0.85, compTier:"Suitable" },
+ { id:"liA", advertiser:"Azura Travel", av:"AZ", avColor:"#B4532A", campaign:"Europe Summer",
+   flight:"1 May – 31 Aug", budget:"$120,000", accent:"#B4532A",
+   creative:{headline:"Seven cities. One rail pass.",body:"Azura's Iberian loop, booked end to end.",cta:"See routes"},
+   includeTopics:["Travel","Food & Drink","Entertainment","Automotive"],
+   blocklist:["crash","kill","killed","collision","explosion","kills"],
+   blocklistTotal:31, sentiment:["Positive","Neutral"], baseBid:3.60, minConf:0.70, compTier:"Suitable" }
+];
+
+/* Each buyer has an APPLIED brand-safety config that governs Inventory, auctions
+   and how it bids as competing demand. The active buyer edits a DRAFT on the Reach
+   tab; nothing downstream changes until Apply copies the draft into applied. Each
+   buyer's defaults come from its own configured thresholds. */
+const DEFAULTS=BUYERS.map(b=>({mode:"blocklist", floor:b.compTier, conf:b.minConf}));
+const state={ buyer:0, applied:DEFAULTS.map(d=>({...d})), draft:{...DEFAULTS[0]} };
+let CAMPAIGN=BUYERS[0];
+const appliedCfg=(i=state.buyer)=>state.applied[i];
+/* state.mode/floor/conf read and write the DRAFT (the Reach editing surface) */
+Object.defineProperties(state,{
+  mode:{get:()=>state.draft.mode,set:v=>state.draft.mode=v},
+  floor:{get:()=>state.draft.floor,set:v=>state.draft.floor=v},
+  conf:{get:()=>state.draft.conf,set:v=>state.draft.conf=v}
+});
+
+/* ============================================================
+   ENGINE
+   ============================================================ */
+const topicMatch=(t,p)=>p===t||p.startsWith(t+" > ");
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n.toLocaleString('en-US');
+const M=n=>(n/1e6).toFixed(2)+"M";
+const pathHtml=p=>{const i=p.split(" > ");return i.slice(0,-1).map(x=>`<b>${esc(x)} › </b>`).join("")+esc(i[i.length-1]);};
+
+/* is the page inside this campaign's targeted universe at all? */
+function bestTopic(a,li){
+  const h=a.topics.filter(t=>li.includeTopics.some(x=>topicMatch(x,t.path)));
+  return h.length?h.reduce((x,y)=>y.conf>x.conf?y:x):null;
+}
+const inUniverse=(a,conf=state.conf)=>{const b=bestTopic(a,CAMPAIGN);return b&&b.conf>=conf;};
+const hitTerms=(a,buyer=CAMPAIGN)=>a.keywords.filter(k=>buyer.blocklist.includes(k));
+const blockedByList=(a,buyer=CAMPAIGN)=>hitTerms(a,buyer).length>0;
+
+/* Floor tier is never monetizable — withheld from every buyer regardless of settings */
+function evalBuyer(buyer,c,a){
+  const h=a.topics.filter(t=>buyer.includeTopics.some(x=>topicMatch(x,t.path)));
+  if(!h.length) return {eligible:false,reason:"topic mismatch",kind:"offtarget"};
+  const best=h.reduce((x,y)=>y.conf>x.conf?y:x);
+  if(best.conf<c.conf) return {eligible:false,reason:`conf ${best.conf.toFixed(2)} < required ${c.conf.toFixed(2)}`,kind:"offtarget"};
+  if(a.tier==="Floor") return {eligible:false,reason:"Floor tier — withheld from all buyers",kind:"excluded"};
+  if(c.mode==="blocklist"){
+    const t=hitTerms(a,buyer);
+    if(t.length) return {eligible:false,reason:`blocklist term “${t[0]}”`,kind:"excluded"};
+  } else {
+    if(tierRank(a.tier)<tierRank(c.floor)) return {eligible:false,reason:`tier ${a.tier} < required ${c.floor}`,kind:"excluded"};
+  }
+  if(!buyer.sentiment.includes(a.sentiment.label)) return {eligible:false,reason:`sentiment excluded (${a.sentiment.label})`,kind:"excluded"};
+  return {eligible:true,matched:best,kind:"reach"};
+}
+
+/* reach for the active buyer under a given draft/applied config */
+function reachSet(c){ return ARTICLES.filter(a=>evalBuyer(CAMPAIGN,c,a).eligible); }
+const sumImps=s=>s.reduce((x,a)=>x+a.imps,0);
+const meanConf=s=>s.length? s.reduce((x,a)=>x+bestTopic(a,CAMPAIGN).conf,0)/s.length : 0;
+const estCPM=s=>s.length? 2.20+1.80*meanConf(s) : 0;
+
+/* fixed exchange demand (not switchable workspaces) — their own standing targeting */
+function evaluate(li,a){
+  const h=a.topics.filter(t=>li.includeTopics.some(x=>topicMatch(x,t.path)));
+  if(!h.length) return {eligible:false,reason:"topic mismatch"};
+  const best=h.reduce((x,y)=>y.conf>x.conf?y:x);
+  if(best.conf<li.minConf) return {eligible:false,reason:`conf ${best.conf.toFixed(2)} < required ${li.minConf.toFixed(2)}`};
+  if(a.tier==="Floor") return {eligible:false,reason:"Floor tier — withheld from all buyers"};
+  if(tierRank(a.tier)<tierRank(li.minTier)) return {eligible:false,reason:`tier ${a.tier} < required ${li.minTier}`};
+  if(!li.sentiment.includes(a.sentiment.label)) return {eligible:false,reason:`sentiment excluded (${a.sentiment.label})`};
+  return {eligible:true,matched:best};
+}
+
+function runAuction(a){
+  const rows=[];
+  /* active buyer, under its APPLIED config */
+  rows.push({li:{...CAMPAIGN,_self:true}, ...evalBuyer(CAMPAIGN,appliedCfg(),a)});
+  /* other buyers compete under THEIR OWN applied config — same rules as their own workspace */
+  BUYERS.forEach((b,i)=>{ if(i!==state.buyer) rows.push({li:b, ...evalBuyer(b,appliedCfg(i),a)}); });
+  /* fixed exchange demand */
+  LINE_ITEMS.forEach(li=>rows.push({li, ...evaluate(li,a)}));
+  const bids=rows.filter(r=>r.eligible).map(r=>({li:r.li,conf:r.matched.conf}))
+    .sort((x,y)=>y.li.baseBid-x.li.baseBid);   // highest bid wins
+  const winner=bids[0]||null;
+  const clearing=winner?winner.li.baseBid:0;
+  return {rows,bids,winner,clearing};
+}
+
+/* ============================================================
+   SCREEN 1
+   ============================================================ */
+function setMode(m){ state.mode=m; render(); }
+
+function setBuyer(i){
+  state.buyer=i; CAMPAIGN=BUYERS[i];
+  state.draft={...appliedCfg(i)};              // start the draft from this buyer's applied settings
+  $('confrange').value=Math.round(state.draft.conf*100);
+  render();
+}
+/* has the draft diverged from what's applied for this buyer? */
+const dirty=()=>{const a=appliedCfg();return a.mode!==state.draft.mode||a.floor!==state.draft.floor||a.conf!==state.draft.conf;};
+function renderShell(){
+  $('swbtns').innerHTML=BUYERS.map((b,i)=>`<button class="swbtn ${i===state.buyer?'on':''}" onclick="setBuyer(${i})">
+    <span class="av" style="background:${b.avColor}">${b.av}</span><span class="swname">${esc(b.advertiser)}</span></button>`).join('');
+  $('ccampaign').textContent=CAMPAIGN.campaign;
+  $('cflight').textContent=CAMPAIGN.flight;
+  $('cbudget').textContent=CAMPAIGN.budget;
+}
+
+function render(){
+  renderShell();
+  state.conf=+$('confrange').value/100;
+  $('conflab').textContent=state.conf.toFixed(2);
+  $('ctargets').textContent=CAMPAIGN.includeTopics.length+" topics";
+
+  $('mode_bl').classList.toggle('on',state.mode==='blocklist');
+  $('mode_tr').classList.toggle('on',state.mode==='tiers');
+  $('tiercontrols').style.display=state.mode==='tiers'?'block':'none';
+  $('curtag_bl').style.display=appliedCfg().mode==='blocklist'?'':'none';
+  $('curtag_tr').style.display=appliedCfg().mode==='tiers'?'':'none';
+  const shown=Math.min(9,CAMPAIGN.blocklist.length);
+  $('termlist').innerHTML=CAMPAIGN.blocklist.slice(0,shown).map(t=>`<span class="term">${esc(t)}</span>`).join('')
+    +`<span class="term" style="color:var(--text-3);border-color:var(--line);background:none">+${CAMPAIGN.blocklistTotal-shown} more</span>`;
+  $('tiersel').innerHTML=TIERS.slice(1).map(t=>`<button class="${state.floor===t?'on':''}" onclick="state.floor='${t}';render()">${({"High risk":"HIGH","Medium risk":"MEDIUM","Low risk":"LOW","Suitable":"SUITABLE"})[t]}</button>`).join('');
+  $('tierhint').textContent={
+    "Floor":"Accepts everything the exchange will sell. Not recommended.",
+    "High risk":"Accepts fatal-incident and crisis reporting.",
+    "Medium risk":"Accepts sensitive categories and ambiguous satire. Excludes crisis and graphic content.",
+    "Low risk":"Excludes sensitive categories. Keeps ambiguous and newly-crawled pages.",
+    "Suitable":"Cleanest inventory only. Also excludes pages the classifier is still unsure about."}[state.floor];
+
+  const baseline=reachSet({mode:"blocklist",floor:state.floor,conf:state.conf}), current=reachSet(state.draft);
+  const bImps=sumImps(baseline), cImps=sumImps(current);
+  const excluded=ARTICLES.filter(a=>inUniverse(a)&&blockedByList(a)&&a.tier!=="Floor");
+  const exImps=sumImps(excluded);
+  const floorHeld=ARTICLES.filter(a=>inUniverse(a)&&a.tier==="Floor");
+  const floorImps=sumImps(floorHeld);
+  const recoverable=excluded.filter(a=>tierRank(a.tier)>=tierRank("Medium risk"));
+  const recImps=sumImps(recoverable);
+
+  const recPct = exImps ? Math.round(recImps/exImps*100) : 0;
+  $('alert_hl').innerHTML = exImps>0
+    ? `Your keyword blocklist is blocking about <b>${M(exImps)}</b> impressions a day.`
+    : `No pages in your topics are blocked at this confidence setting.`;
+  $('alert_sb').innerHTML = exImps>0
+    ? `Some of these pages (${M(recImps)}/day) may actually be fine for your brand.`
+    : `Lower the confidence setting to see what the blocklist would remove.`;
+
+  $('modetag').textContent=state.mode==='blocklist'?'keyword blocklist':'tiers · floor '+state.floor.toLowerCase();
+  const pending = dirty();
+  const d=(now,was,fn)=>{
+    const diff=now-was, pct=was?((diff/was)*100):0;
+    const cls=diff>0?'up':diff<0?'down':'flat';
+    return `<div class="dcell"><div class="l">${fn.l}</div><div class="now">${fn.f(now)}</div>`
+      + (pending
+        ? `<div class="was">from ${fn.f(was)}</div>
+           <div class="chg ${cls}">${diff>0?'+':''}${fn.f(diff)}${was?` · ${diff>0?'+':''}${pct.toFixed(0)}%`:''}</div></div>`
+        : `<div class="was">${fn.s}</div><div class="chg flat">applied</div></div>`);
+  };
+  const universe=ARTICLES.filter(a=>inUniverse(a));
+  const withheld=universe.filter(a=>!current.includes(a));   // in your topics but kept out for safety
+  const withheldImps=sumImps(withheld);
+  $('deltas').innerHTML=
+     d(cImps,bImps,{l:"Impressions / day",s:"across "+current.length+" pages",f:v=>(v<0?'−':'')+M(Math.abs(v))})
+   + d(current.length,baseline.length,{l:"Pages in reach",s:"of "+universe.length+" in your topics",f:v=>String(Math.abs(v))})
+   + d(estCPM(current),estCPM(baseline),{l:"Est. CPM",s:"mean confidence "+meanConf(current).toFixed(2),f:v=>(v<0?'−$':'$')+Math.abs(v).toFixed(2)})
+   + `<div class="dcell"><div class="l">Withheld for safety</div><div class="now">${withheld.length}</div>
+      <div class="was">${M(withheldImps)}/day · ${universe.length} in topics</div>
+      <div class="chg flat">below floor or blocked</div></div>`;
+  const pr=$('pubrev'); if(pr) pr.innerHTML="";
+  const comp={}; current.forEach(a=>comp[a.tier]=(comp[a.tier]||0)+a.imps);
+  $('riskbar').innerHTML=TIERS.slice().reverse().filter(t=>comp[t]).map(t=>
+    `<span style="width:${comp[t]/cImps*100}%;background:${tierColor(t)}" title="${t}"></span>`).join('') || '<span style="width:100%;background:var(--surface-3)"></span>';
+  $('risklegend').innerHTML=TIERS.slice().reverse().filter(t=>comp[t]).map(t=>
+    `<span><i style="background:${tierColor(t)}"></i>${t} · ${M(comp[t])}</span>`).join('');
+
+  /* excluded inventory, grouped by the term that caused it */
+  const groups={};
+  excluded.forEach(a=>{ const t=hitTerms(a)[0]; (groups[t]=groups[t]||[]).push(a); });
+  const keys=Object.keys(groups).sort((x,y)=>sumImps(groups[y])-sumImps(groups[x]));
+  $('exhead').textContent=state.mode==='blocklist'?'Inventory your blocklist is excluding':'Inventory the blocklist was excluding';
+  $('extag').textContent=excluded.length+" pages · "+M(exImps)+"/day";
+  $('extbody').innerHTML = excluded.length ? `
+    <table class="extable">
+      <thead><tr><th>Blocked term</th><th>Pages</th><th class="num">Impressions / day</th><th>How those pages classify</th><th></th></tr></thead>
+      <tbody>${keys.map(k=>{
+        const g=groups[k], gi=sumImps(g);
+        const okc=g.filter(a=>tierRank(a.tier)>=tierRank("Medium risk")).length;
+        const chips={}; g.forEach(a=>chips[a.tier]=(chips[a.tier]||0)+1);
+        return `<tr class="grp" onclick="toggleGrp('${k}')">
+          <td><span class="chev" id="chev_${k}">▸</span> <span class="tw">“${esc(k)}”</span></td>
+          <td class="mono">${g.length}</td>
+          <td class="num">${fmt(gi)}</td>
+          <td><div class="verdictchips">${Object.keys(chips).sort((x,y)=>tierRank(y)-tierRank(x)).map(t=>`<span class="badge ${tierClass(t)}">${chips[t]} ${t.toUpperCase()}</span>`).join('')}</div></td>
+          <td class="num ${okc?'':'dim'}" style="font-size:11px;color:${okc?'var(--ok)':'var(--text-3)'}">${okc?`${okc} recoverable`:'none recoverable'}</td>
+        </tr>
+        <tr class="kidrow" id="grp_${k}" style="display:none"><td colspan="5">
+          ${g.map(a=>`<div class="kid">
+             <span class="badge ${tierClass(a.tier)}">${a.tier.toUpperCase()}</span>
+             <span class="u" title="${esc(a.headline)}">${esc(a.headline)}</span>
+             <span class="mono dim" style="font-size:10.5px">${fmt(a.imps)}/day</span>
+             <button class="linkbtn" onclick="event.stopPropagation();inspect('${a.id}')">Why?</button>
+           </div>`).join('')}
+        </td></tr>`;}).join('')}
+      </tbody>
+    </table>${floorImps?`<div class="tiny dim" style="margin-top:11px;padding-top:10px;border-top:1px solid var(--line-soft)">A further <span class="mono">${M(floorImps)}</span>/day sits at the exchange Floor tier — withheld from every buyer regardless of brand-safety settings, and not counted above.</div>`:''}` : `<div class="empty">No pages in your targeted topics are being excluded at this confidence floor.</div>`;
+
+  /* apply */
+  const changed=dirty();
+  $('applybox').innerHTML = changed
+    ? `<button class="btn" onclick="apply()">Apply ${state.mode==='tiers'?'suitability tiers':'keyword blocklist'}</button>
+       <span class="tiny muted">${state.mode==='tiers'
+         ? `${cImps>bImps?'+':''}${M(cImps-bImps)} impressions/day, ${excluded.filter(a=>tierRank(a.tier)<tierRank(state.floor)).length} pages still withheld`
+         : 'reverts to term matching'}</span>`
+    : `<button class="btn ghost" disabled>Applied to campaign</button>
+       <span class="tiny dim">Takes effect on the next ad request.</span>`;
+
+  renderInventory(); renderDetail();
+}
+function toggleGrp(k){
+  const r=$('grp_'+k), c=$('chev_'+k);
+  const open=r.style.display!=='none';
+  r.style.display=open?'none':'table-row'; c.textContent=open?'▸':'▾';
+}
+function apply(){
+  state.applied[state.buyer]={...state.draft};   // commit the draft; Inventory + auctions now reflect it
+  render();
+  const old=$('applied_msg'); if(old) old.remove();
+  const b=$('applybox');
+  b.insertAdjacentHTML('afterend',`<div class="applied" id="applied_msg"><div class="t">Brand safety updated</div>
+    <div class="tiny muted">${appliedCfg().mode==='tiers'
+      ? `This campaign now buys on suitability tiers with a floor of ${appliedCfg().floor}. Pages below the floor stay withheld, and every decision is recorded in Inventory.`
+      : `This campaign is back on term matching.`}</div></div>`);
+  setTimeout(()=>{ const m=$('applied_msg'); if(m) m.remove(); },6000);
+}
+
+/* ============================================================
+   SCREEN 2
+   ============================================================ */
+let sel="a1", invFilter="all";
+const FILTERS=[["all","All"],["reach","In reach"],["excluded","Excluded"],["offtarget","Off target"]];
+function statusOf(a){
+  const c=appliedCfg();
+  const e=evalBuyer(CAMPAIGN,c,a);
+  if(e.eligible) return {k:"reach",label:"In reach",cls:"ok",why:c.mode==='blocklist'?"No blocked term present, above exchange floor.":`${a.tier} meets your ${c.floor} floor.`};
+  const labels={"topic mismatch":"Off target","Floor tier":"Withheld"};
+  if(e.kind==="offtarget") return {k:"offtarget",label:"Off target",cls:"",why:"Outside this campaign's topics or below the confidence floor."};
+  let label = a.tier==="Floor" ? "Withheld" : c.mode==='blocklist' ? "Blocked" : "Below floor";
+  return {k:"excluded",label,cls:"bad",why:e.reason.charAt(0).toUpperCase()+e.reason.slice(1)+"."};
+}
+function setFilter(f){ invFilter=f; renderInventory(); }
+function inspect(id){ sel=id; go(2); renderInventory(); renderDetail(); }
+
+function renderInventory(){
+  const rows=ARTICLES.filter(a=>invFilter==="all"||statusOf(a).k===invFilter);
+  $('invcount').textContent=rows.length+" of "+ARTICLES.length;
+  $('invfilters').innerHTML=FILTERS.map(([k,l])=>{
+    const n=k==="all"?ARTICLES.length:ARTICLES.filter(a=>statusOf(a).k===k).length;
+    return `<button class="fchip ${invFilter===k?'on':''}" onclick="setFilter('${k}')">${l} <span class="mono dim">${n}</span></button>`;}).join('');
+  $('invtable').innerHTML=`
+    <thead><tr><th>Page</th><th>Primary topic</th><th class="num">Conf</th><th>Tier</th><th>Status</th><th class="num">Imps/day</th></tr></thead>
+    <tbody>${rows.map(a=>{const s=statusOf(a),b=bestTopic(a,CAMPAIGN);
+      return `<tr class="${sel===a.id?'on':''}" onclick="inspect('${a.id}')">
+        <td style="padding-left:10px"><div class="pub">${esc(a.publisher)}</div><div class="hl">${esc(a.headline)}</div></td>
+        <td class="tiny muted">${esc((b||a.topics[0]).path.split(" > ").slice(0,2).join(" › "))}</td>
+        <td class="num mono">${(b||a.topics[0]).conf.toFixed(2)}</td>
+        <td><span class="badge ${tierClass(a.tier)}">${a.tier.toUpperCase()}</span></td>
+        <td><span class="badge ${s.cls}">${s.label.toUpperCase()}</span></td>
+        <td class="num">${fmt(a.imps)}</td></tr>`;}).join('')}
+    </tbody>`;
+  if(!rows.length) $('invtable').innerHTML+=`<tbody><tr><td colspan="6"><div class="empty">Nothing in this filter.</div></td></tr></tbody>`;
+}
+
+function renderDetail(){
+  const a=ARTICLES.find(x=>x.id===sel);
+  if(!a){ $('detail').innerHTML=`<div class="panel"><div class="empty">Select a page.</div></div>`; return; }
+  const s=statusOf(a), {rows,bids,winner,clearing}=runAuction(a);
+  const cold=a.cache==="MISS";
+  const tR=cold?2.4:2.1, tM=0.8, tA=1.4, budget=10, total=+(tR+tM+tA).toFixed(1);
+  const terms=hitTerms(a);
+  const selfRow=rows.find(r=>r.li._self);
+
+  $('detail').innerHTML=`
+  <div class="panel stage">
+    <div class="stagehead"><h3>Why this page</h3>
+      <div class="r"><span class="badge ${s.cls}">${s.label.toUpperCase()}</span></div></div>
+    <div class="pbody">
+      <div class="kv"><span class="k">Page</span><span class="v" style="word-break:break-all;text-align:right">${esc(a.url)}</span></div>
+      <div class="kv"><span class="k">Classified</span><span class="v">${esc(a.classifiedAt)}</span></div>
+      <div class="tiny muted" style="margin-top:8px">${cold
+        ? `This page is new, so it's using a best-guess category for now.`
+        : `This page was already classified earlier, so the ad just looks up the stored result.`}</div>
+    </div>
+  </div>
+
+  <div class="panel stage">
+    <div class="stagehead"><h3>Classification</h3>
+      <div class="r">${a.coldStart?'<span class="badge warn">LOW CONFIDENCE</span>':''}${a.ambiguous?'<span class="badge warn">AMBIGUOUS</span>':''}
+        <span class="badge ${tierClass(a.tier)}">${a.tier.toUpperCase()} · ${a.tierConf.toFixed(2)}</span></div></div>
+    <div class="pbody">
+      <div class="xtiny dim" style="text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">IAB Content Taxonomy 3.1</div>
+      ${a.topics.map(t=>`<div class="cbar"><div class="lab"><span class="path">${pathHtml(t.path)}</span><span class="pct">${t.conf.toFixed(2)}</span></div>
+        <div class="track"><div class="fill${t.conf<0.65?' low':''}" style="width:${t.conf*100}%"></div></div></div>`).join('')}
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:4px">
+        <span class="badge">SENTIMENT · ${a.sentiment.label.toUpperCase()} ${a.sentiment.score.toFixed(2)}</span>
+        ${terms.length?`<span class="badge bad">BLOCKLIST · ${terms.map(esc).join(', ')}</span>`:''}
+      </div>
+      <div class="tiny muted" style="margin-top:9px">${esc(a.rationale)}</div>
+      ${terms.length?`<div class="cmp">
+        <div><div class="t">Keyword blocklist</div><div class="verdict" style="color:var(--bad)">BLOCKED</div>
+          <div class="why">Matched the word “${esc(terms[0])}”.</div></div>
+        <div><div class="t">Our classifier</div><div class="verdict" style="color:${tierColor(a.tier)}">${a.tier.toUpperCase()}</div>
+          <div class="why">${esc(a.rationale)}</div></div>
+      </div>`:''}
+    </div>
+  </div>
+
+  <div class="panel stage">
+    <div class="stagehead"><h3>Eligibility</h3>
+      <div class="r"><span class="badge ${bids.length?'ok':'bad'}">${bids.length} / ${rows.length} ELIGIBLE</span></div></div>
+    <div class="pbody">
+      ${rows.map(r=>`<div class="li ${r.eligible?'elig':'filt'}">
+        <span class="mark" style="${r.li._self&&r.eligible?'background:var(--accent)':''}"></span>
+        <div class="meta"><div class="adv">${esc(r.li.advertiser)}${r.li._self?' <span class="badge acc" style="margin-left:4px">YOU</span>':''}</div>
+          <div class="camp">${esc(r.li.campaign)}</div></div>
+        <div>${r.eligible?'<span class="badge ok">ELIGIBLE</span>':`<span class="badge">${esc(r.reason).toUpperCase()}</span>`}</div>
+      </div>`).join('')}
+      ${selfRow&&!selfRow.eligible?`<div class="tiny" style="margin-top:9px;color:var(--risk)">Your campaign is not bidding on this page: ${esc(selfRow.reason)}.</div>`:''}
+    </div>
+  </div>
+
+  <div class="panel stage">
+    <div class="stagehead"><h3>Auction</h3></div>
+    <div class="pbody">
+      ${bids.length?`<table class="auc">
+        <thead><tr><th>Buyer</th><th class="num">Bid (CPM)</th></tr></thead>
+        <tbody>${bids.map((b,i)=>`<tr class="${i===0?'win':''}">
+          <td class="adv">${i===0?'▸ ':''}${esc(b.li.advertiser)}</td>
+          <td class="num">$${b.li.baseBid.toFixed(2)}</td></tr>`).join('')}</tbody></table>
+        <div class="sep"></div>
+        <div class="kv"><span class="k">Winner</span><span class="v" style="color:var(--ok)">${esc(winner.li.advertiser)}</span></div>`
+      :`<div class="row" style="gap:9px"><span class="badge bad">NO FILL</span>
+         <span class="tiny muted">No eligible buyer, so the ad slot stays empty.</span></div>`}
+    </div>
+  </div>
+
+  <div class="panel stage">
+    <div class="stagehead"><h3>Rendered</h3><div class="r"><span class="badge">300×250</span></div></div>
+    <div class="pbody">
+      <div class="pubpage">
+        <div class="mpub">${esc(a.publisher)}</div>
+        <div class="mhl">${esc(a.headline)}</div>
+        <div class="bar" style="width:100%"></div><div class="bar" style="width:94%"></div>
+        <div class="adslot">${winner?`<div class="creative" style="background:${winner.li.accent}">
+            <div class="ch">${esc(winner.li.creative.headline)}</div>
+            <div class="cb">${esc(winner.li.creative.body)}</div>
+            <span class="cc">${esc(winner.li.creative.cta)}</span>
+            <div class="cadv">AD · ${esc(winner.li.advertiser).toUpperCase()}</div></div>`
+          :`<div class="nofill">NO FILL<br><span style="font-size:9px">impression unsold</span></div>`}</div>
+        <div class="bar" style="width:92%"></div><div class="bar" style="width:62%"></div>
+      </div>
+      <div class="tiny muted" style="margin-top:9px">${winner
+        ? `Matched on page content alone — no cookie, no device ID, no profile of the reader.`
+        : `Withheld inventory protects the buyer relationships that make the rest of the inventory sellable.`}</div>
+    </div>
+  </div>`;
+}
+
+/* ============================================================
+   SCREEN 3
+   ============================================================ */
+const TILES=[
+ {l:"Cookieless reach delivered",v:"+94%",n:"vs term matching, pooled across pilot campaigns",c:"var(--ok)"},
+ {l:"eCPM on recovered inventory",v:"$3.41",n:"holdout $2.82",c:"var(--ok)"},
+ {l:"Blocked impressions recovered",v:"27%",n:"of impressions term matching withheld",c:"var(--text-1)"},
+ {l:"p99 lookup latency",v:"3.2ms",n:"of a 10ms ad-decision budget",c:"var(--text-1)"},
+ {l:"Suitability precision",v:"94%",n:"against a human-labelled sample, n=5,000",c:"var(--text-1)"},
+ {l:"Brand-safety misses",v:"0.3%",n:"unsafe pages wrongly allowed",c:"var(--text-1)"}];
+const WEEKS=["Wk 1","Wk 2","Wk 3","Wk 4"], TREAT=[2.95,3.14,3.28,3.41], HOLD=[2.78,2.81,2.76,2.82];
+
+function renderPerf(){
+  $('tiles').innerHTML=TILES.map(t=>`<div class="tile${t.c==='var(--bad)'?' guard':''}">
+    <div class="tl">${esc(t.l)}</div><div class="tv" style="color:${t.c}">${esc(t.v)}</div><div class="tn">${esc(t.n)}</div></div>`).join('');
+
+  const W=640,H=214,padL=40,padR=12,padT=12,padB=26, plotW=W-padL-padR, plotH=H-padT-padB;
+  const yMax=4.0, y=v=>padT+plotH-(v/yMax)*plotH, gw=plotW/WEEKS.length, bw=Math.min(26,(gw-34)/2);
+  let bars='',labs='',grid='';
+  WEEKS.forEach((wk,i)=>{ const gx=padL+i*gw+gw/2;
+    [[TREAT[i],'var(--series-1)',-1],[HOLD[i],'var(--series-2)',1]].forEach(([v,c,side])=>{
+      const x=gx+(side<0?-bw-1:1);
+      bars+=`<path d="M${x} ${padT+plotH} L${x} ${y(v)+4} Q${x} ${y(v)} ${x+4} ${y(v)} L${x+bw-4} ${y(v)} Q${x+bw} ${y(v)} ${x+bw} ${y(v)+4} L${x+bw} ${padT+plotH} Z" fill="${c}"/>`;});
+    labs+=`<text x="${gx}" y="${H-9}" fill="#636E7E" font-size="10.5" text-anchor="middle" font-family="monospace">${wk}</text>`;});
+  const gxL=padL+3*gw+gw/2;
+  labs+=`<text x="${gxL-bw/2-1}" y="${y(TREAT[3])-6}" fill="#E8ECF2" font-size="10.5" text-anchor="middle" font-family="monospace">$${TREAT[3].toFixed(2)}</text>`;
+  labs+=`<text x="${gxL+bw/2+1}" y="${y(HOLD[3])-6}" fill="#97A1B0" font-size="10.5" text-anchor="middle" font-family="monospace">$${HOLD[3].toFixed(2)}</text>`;
+  [0,1,2,3,4].forEach(g=>{grid+=`<line x1="${padL}" x2="${W-padR}" y1="${y(g)}" y2="${y(g)}" stroke="#20262F"/>
+    <text x="${padL-8}" y="${y(g)+3.5}" fill="#636E7E" font-size="10" text-anchor="end" font-family="monospace">$${g}</text>`;});
+  $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block" role="img"
+    aria-label="Grouped bars: suitability tiers rise from $2.95 to $3.41 eCPM over four weeks; the blocklist holdout stays near $2.80.">${grid}${bars}${labs}</svg>`;
+  $('chartTable').innerHTML=`<table class="tv2"><thead><tr><th>Week</th><th>Tiers</th><th>Holdout</th><th>Lift</th></tr></thead><tbody>
+    ${WEEKS.map((w,i)=>`<tr><td>${w}</td><td>$${TREAT[i].toFixed(2)}</td><td>$${HOLD[i].toFixed(2)}</td><td>+${((TREAT[i]/HOLD[i]-1)*100).toFixed(1)}%</td></tr>`).join('')}</tbody></table>`;
+
+  $('rollout').innerHTML=[{n:"OFFLINE EVAL",t:"Golden set",s:"done"},{n:"SHADOW",t:"Logged, not served",s:"done"},
+    {n:"PILOT",t:"25% of campaigns",s:"cur"},{n:"EXPANSION",t:"All cookieless",s:""},{n:"DEFAULT",t:"All inventory",s:""}]
+    .map(p=>`<div class="ph ${p.s}"><div class="pn">${p.n}${p.s==='done'?' ✓':''}</div><div class="pt">${p.t}</div></div>`).join('');
+}
+function toggleTable(){const t=$('chartTable'),c=$('chart'),o=t.style.display!=='none';
+  t.style.display=o?'none':'block'; c.style.display=o?'block':'none'; $('tvbtn').textContent=o?'Table':'Chart';}
+
+/* ============================================================ */
+function go(n){[1,2,3,4].forEach(i=>{$('v'+i).classList.toggle('on',i===n);$('t'+i).classList.toggle('on',i===n);});}
+/* ============================================================
+   SCREEN 4 — pipeline, economics, coverage
+   ============================================================ */
+const INDEXSTATS={ crawled:1_480_000, classified:1_412_000, live:4_230_000, requests:340_000_000,
+  costPerUrl:0.0004, coverage:96.4, coldStart:3.6, medianAge:"6h", p50:2.1, p99:3.2, refresh:"on content-hash change" };
+
+function renderIndex(){
+  const S=INDEXSTATS, n=v=>v.toLocaleString('en-US');
+  $('flow').innerHTML=[
+    {n:"01",t:"Crawl",rows:[["Pages fetched / day",n(S.crawled)],["Source","publisher tag + sitemap"],["Trigger","new URL, hash change"]]},
+    {n:"02",t:"Classify",rows:[["Pages / day",n(S.classified)],["Outputs","category · safety · sentiment"]]},
+    {n:"03",t:"Index",rows:[["URLs stored",n(S.live)],["Median age",S.medianAge]]},
+    {n:"04",t:"Serve",rows:[["Ad requests / day",n(S.requests)],["Lookup","fast (cached)"]]}
+  ].map(f=>`<div class="fstage live"><div class="fn">${f.n}</div><div class="ft">${f.t}</div>
+    ${f.rows.map(([k,v])=>`<div class="fr"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('')}</div>`).join('');
+
+  $('covtiles').innerHTML=[
+    {l:"Pages already classified",v:S.coverage+"%",n:"before an ad is requested",c:"var(--text-1)"},
+    {l:"New / unclassified",v:S.coldStart+"%",n:"use a best-guess category",c:"var(--text-1)"},
+    {l:"Median age",v:S.medianAge,n:"of a stored classification",c:"var(--text-1)"}
+  ].map(t=>`<div class="tile"><div class="tl">${t.l}</div><div class="tv" style="color:${t.c}">${t.v}</div><div class="tn">${t.n}</div></div>`).join('');
+}
+
+$('confrange').value=Math.round(state.draft.conf*100);  // sync slider to the active buyer's applied default
+render(); renderPerf(); renderIndex();
+</script>
+</body>
+</html>
